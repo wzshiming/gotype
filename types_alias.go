@@ -19,3 +19,9 @@ func (t *typeAlias) Name() string {
 func (t *typeAlias) String() string {
 	return t.name
 }
+
+// DefinedPkgPath does not follow the aliased type: the alias is defined
+// where it is declared, which the typeOrigin wrapping it reports.
+func (t *typeAlias) DefinedPkgPath() string {
+	return ""
+}

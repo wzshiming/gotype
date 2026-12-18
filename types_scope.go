@@ -29,6 +29,10 @@ func (t *typeScope) NumChild() int {
 	return t.info.Named.Len()
 }
 
+func (t *typeScope) DefinedPkgPath() string {
+	return t.info.PkgPath
+}
+
 func (t *typeScope) Name() string {
 	return t.name
 }

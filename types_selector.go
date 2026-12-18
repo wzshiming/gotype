@@ -70,6 +70,14 @@ func (t *typeSelector) PkgPath() string {
 	return child.PkgPath()
 }
 
+func (t *typeSelector) DefinedPkgPath() string {
+	child, ok := t.ToChild()
+	if !ok {
+		return ""
+	}
+	return child.DefinedPkgPath()
+}
+
 func (t *typeSelector) IsGoroot() bool {
 	child, ok := t.ToChild()
 	if !ok {

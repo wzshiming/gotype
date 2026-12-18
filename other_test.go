@@ -16,6 +16,7 @@ func TestOther(t *testing.T) {
 		"github.com/wzshiming/gotype/testdata/type",
 		"github.com/wzshiming/gotype/testdata/pkg",
 		"github.com/wzshiming/gotype/testdata/generics",
+		"github.com/wzshiming/gotype/testdata/defined/b",
 		"./testdata/value",
 		"./testdata/kind",
 		"./testdata/type",
@@ -164,6 +165,18 @@ func testType(t *testing.T, fset *token.FileSet, v Type) {
 			name := v.Name()
 			if data != name {
 				t.Fatal(pos, "Error name:", name, ":", data)
+			}
+		}
+		if data, ok := tag.Lookup("PkgPath"); ok {
+			pkgPath := v.PkgPath()
+			if data != pkgPath {
+				t.Fatal(pos, "Error pkg path:", pkgPath, ":", data)
+			}
+		}
+		if data, ok := tag.Lookup("DefinedPkgPath"); ok {
+			pkgPath := v.DefinedPkgPath()
+			if data != pkgPath {
+				t.Fatal(pos, "Error defined pkg path:", pkgPath, ":", data)
 			}
 		}
 		if data, ok := tag.Lookup("String"); ok {

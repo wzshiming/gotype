@@ -36,6 +36,14 @@ func (t *typeNamed) PkgPath() string {
 	return child.PkgPath()
 }
 
+func (t *typeNamed) DefinedPkgPath() string {
+	child, ok := t.ToChild()
+	if !ok {
+		return ""
+	}
+	return child.DefinedPkgPath()
+}
+
 func (t *typeNamed) IsGoroot() bool {
 	child, ok := t.ToChild()
 	if !ok {
