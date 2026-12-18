@@ -39,6 +39,30 @@ func (t *typeOrigin) PkgPath() string {
 	return t.pkgPath
 }
 
+// DefinedPkgPath returns the path of the package that declares this name.
+// An origin that wraps a declaration knows it from its own package info;
+// any other origin wraps a reference, which the wrapped type resolves.
+func (t *typeOrigin) DefinedPkgPath() string {
+	if t.isDeclaration() {
+		return t.info.PkgPath
+	}
+	return t.Type.DefinedPkgPath()
+}
+
+// isDeclaration reports whether the origin is the place where its name is declared.
+func (t *typeOrigin) isDeclaration() bool {
+	if _, ok := t.ori.(*ast.TypeSpec); ok {
+		// type T ..., type T = ...
+		return true
+	}
+	switch t.Type.(type) {
+	case *typeDeclaration, *typeStructField:
+		// func, var, const, parameter, interface method and struct field
+		return true
+	}
+	return false
+}
+
 func (t *typeOrigin) IsGoroot() bool {
 	return t.info.Goroot || t.Type.IsGoroot()
 }

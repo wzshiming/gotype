@@ -32,6 +32,17 @@ type Type interface {
 	// the package path will be the empty string.
 	PkgPath() string
 
+	// DefinedPkgPath returns the package path where the type's name is defined,
+	// that is, the import path of the package that declares the name returned by Name.
+	// Unlike PkgPath, it does not follow an alias or a named type to the type it refers to:
+	// for "type B = a.A" or "type B a.A" declared in package "b",
+	// PkgPath returns "a" but DefinedPkgPath returns "b".
+	// A reference to a declared type, such as a.A used as a field type,
+	// returns the package that declares it, here "a".
+	// If the type was predeclared (string, error) or unnamed (*T, struct{}, []int),
+	// the package path will be the empty string.
+	DefinedPkgPath() string
+
 	// IsGoroot returns package is found in Go root
 	IsGoroot() bool
 
@@ -241,6 +252,10 @@ func (t *typeBase) IsGoroot() bool {
 }
 
 func (t *typeBase) PkgPath() string {
+	return ""
+}
+
+func (t *typeBase) DefinedPkgPath() string {
 	return ""
 }
 

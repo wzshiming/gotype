@@ -34,6 +34,10 @@ func (t *typeImport) PkgPath() string {
 	return t.path
 }
 
+func (t *typeImport) DefinedPkgPath() string {
+	return t.path
+}
+
 func (t *typeImport) IsGoroot() bool {
 	_, ok := t.imp.ImportName(t.path, t.src)
 	return ok
