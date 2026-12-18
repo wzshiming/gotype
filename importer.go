@@ -15,6 +15,7 @@ type Importer struct {
 	mode             goparser.Mode
 	bufType          map[string]Type
 	bufBuild         map[string]*build.Package
+	bufBuildErr      map[string]error
 	errorHandler     func(error)
 	importHandler    func(path, src, dir string)
 	isCommentLocator bool
@@ -25,10 +26,11 @@ type Importer struct {
 // NewImporter creates a new importer
 func NewImporter(options ...Option) *Importer {
 	i := &Importer{
-		fset:     token.NewFileSet(),
-		mode:     goparser.ParseComments,
-		bufType:  map[string]Type{},
-		bufBuild: map[string]*build.Package{},
+		fset:        token.NewFileSet(),
+		mode:        goparser.ParseComments,
+		bufType:     map[string]Type{},
+		bufBuild:    map[string]*build.Package{},
+		bufBuildErr: map[string]error{},
 		errorHandler: func(err error) {
 			return
 		},
@@ -96,8 +98,14 @@ func (i *Importer) ImportBuild(path string, src string) (*build.Package, error) 
 	if v, ok := i.bufBuild[k]; ok {
 		return v, nil
 	}
+	// Failures are cached too: finding a package can run the go command,
+	// which is slow, and the error is reported only once.
+	if err, ok := i.bufBuildErr[k]; ok {
+		return nil, err
+	}
 	imp, err := i.ctx.Import(path, src, 0)
 	if err != nil {
+		i.bufBuildErr[k] = err
 		i.appendError(err)
 		return nil, err
 	}

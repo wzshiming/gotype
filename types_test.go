@@ -580,6 +580,56 @@ func (T) M() {}
 	}
 }
 
+// typeAccessor calls a method of Type.
+type typeAccessor struct {
+	name string
+	f    func(Type) interface{}
+}
+
+// typeAccessors call every method of Type but String, Name and PkgPath.
+var typeAccessors = []typeAccessor{
+	{"Kind", func(v Type) interface{} { return v.Kind() }},
+	{"Key", func(v Type) interface{} { return v.Key() }},
+	{"Elem", func(v Type) interface{} { return v.Elem() }},
+	{"Len", func(v Type) interface{} { return v.Len() }},
+	{"ChanDir", func(v Type) interface{} { return v.ChanDir() }},
+	{"NumIn", func(v Type) interface{} { return v.NumIn() }},
+	{"In", func(v Type) interface{} { return v.In(0) }},
+	{"NumOut", func(v Type) interface{} { return v.NumOut() }},
+	{"Out", func(v Type) interface{} { return v.Out(0) }},
+	{"IsVariadic", func(v Type) interface{} { return v.IsVariadic() }},
+	{"NumField", func(v Type) interface{} { return v.NumField() }},
+	{"Field", func(v Type) interface{} { return v.Field(0) }},
+	{"FieldByName", func(v Type) interface{} { f, ok := v.FieldByName("V"); return fmt.Sprint(f, ok) }},
+	{"IsAnonymous", func(v Type) interface{} { return v.IsAnonymous() }},
+	{"Tag", func(v Type) interface{} { return v.Tag() }},
+	{"Value", func(v Type) interface{} { return v.Value() }},
+	{"Declaration", func(v Type) interface{} { return v.Declaration() }},
+	{"NumMethod", func(v Type) interface{} { return v.NumMethod() }},
+	{"Method", func(v Type) interface{} { return v.Method(0) }},
+	{"MethodByName", func(v Type) interface{} { m, ok := v.MethodByName("V"); return fmt.Sprint(m, ok) }},
+	{"NumChild", func(v Type) interface{} { return v.NumChild() }},
+	{"Child", func(v Type) interface{} { return v.Child(0) }},
+	{"ChildByName", func(v Type) interface{} { c, ok := v.ChildByName("V"); return fmt.Sprint(c, ok) }},
+	{"NumTypeParam", func(v Type) interface{} { return v.NumTypeParam() }},
+	{"TypeParam", func(v Type) interface{} { return v.TypeParam(0) }},
+	{"Constraint", func(v Type) interface{} { return v.Constraint() }},
+	{"IsGoroot", func(v Type) interface{} { return v.IsGoroot() }},
+	{"Origin", func(v Type) interface{} { return v.Origin() != nil }},
+	{"Doc", func(v Type) interface{} { return v.Doc().Text() }},
+	{"Comment", func(v Type) interface{} { return v.Comment().Text() }},
+}
+
+// callAccessor returns the result of c on v as text, or "panic".
+func callAccessor(v Type, c typeAccessor) (s string) {
+	defer func() {
+		if r := recover(); r != nil {
+			s = "panic"
+		}
+	}()
+	return fmt.Sprint(c.f(v))
+}
+
 // TestTypeDelegation checks that types which refer to other types, such as
 // named types and selectors (pkg.Name), give the same results as the types
 // they refer to.
@@ -626,48 +676,17 @@ type BoxAlias Box
 		{"named generic", child(t, scope, "BoxAlias"), child(t, scope, "Box")},
 	}
 
-	type call struct {
-		name string
-		f    func(Type) interface{}
+	// A defined type has its own methods and documentation.
+	own := map[string]bool{
+		"NumMethod": true, "Method": true, "MethodByName": true,
+		"Origin": true, "Doc": true, "Comment": true,
 	}
-	calls := []call{
-		{"Kind", func(v Type) interface{} { return v.Kind() }},
-		{"Key", func(v Type) interface{} { return v.Key() }},
-		{"Elem", func(v Type) interface{} { return v.Elem() }},
-		{"Len", func(v Type) interface{} { return v.Len() }},
-		{"ChanDir", func(v Type) interface{} { return v.ChanDir() }},
-		{"NumIn", func(v Type) interface{} { return v.NumIn() }},
-		{"In", func(v Type) interface{} { return v.In(0) }},
-		{"NumOut", func(v Type) interface{} { return v.NumOut() }},
-		{"Out", func(v Type) interface{} { return v.Out(0) }},
-		{"IsVariadic", func(v Type) interface{} { return v.IsVariadic() }},
-		{"NumField", func(v Type) interface{} { return v.NumField() }},
-		{"Field", func(v Type) interface{} { return v.Field(0) }},
-		{"FieldByName", func(v Type) interface{} { f, ok := v.FieldByName("V"); return fmt.Sprint(f, ok) }},
-		{"IsAnonymous", func(v Type) interface{} { return v.IsAnonymous() }},
-		{"Tag", func(v Type) interface{} { return v.Tag() }},
-		{"Value", func(v Type) interface{} { return v.Value() }},
-		{"Declaration", func(v Type) interface{} { return v.Declaration() }},
-		{"NumChild", func(v Type) interface{} { return v.NumChild() }},
-		{"Child", func(v Type) interface{} { return v.Child(0) }},
-		{"ChildByName", func(v Type) interface{} { c, ok := v.ChildByName("V"); return fmt.Sprint(c, ok) }},
-		{"NumTypeParam", func(v Type) interface{} { return v.NumTypeParam() }},
-		{"TypeParam", func(v Type) interface{} { return v.TypeParam(0) }},
-		{"Constraint", func(v Type) interface{} { return v.Constraint() }},
-		{"IsGoroot", func(v Type) interface{} { return v.IsGoroot() }},
-	}
-	result := func(v Type, c call) (s string) {
-		defer func() {
-			if r := recover(); r != nil {
-				s = "panic"
-			}
-		}()
-		return fmt.Sprint(c.f(v))
-	}
-
 	for _, tt := range tests {
-		for _, c := range calls {
-			got, want := result(tt.ref, c), result(tt.target, c)
+		for _, c := range typeAccessors {
+			if own[c.name] {
+				continue
+			}
+			got, want := callAccessor(tt.ref, c), callAccessor(tt.target, c)
 			// A wrapper may return a zero value where the target panics.
 			if want == "panic" {
 				continue
@@ -706,5 +725,116 @@ func TestTypeImport(t *testing.T) {
 	}
 	if _, ok := missing.ChildByName("A"); ok {
 		t.Error("missing import has a child")
+	}
+}
+
+func TestTypeUnresolvedNeverPanics(t *testing.T) {
+	const src = `package a
+
+import "example.com/does/not/exist"
+
+type S struct{ A int }
+
+var (
+	s        S
+	named    Unknown
+	imported exist.Type
+	member   = s.Missing
+	deep     = s.Missing.Deeper
+	call     = undefined()
+	index    = undefined[0]
+)
+`
+	imp := NewImporter() // errors about the missing package are expected
+	scope, err := imp.ImportSource("_", []byte(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, name := range []string{"named", "imported", "member", "deep", "call", "index"} {
+		v := underlyingDeclaration(child(t, scope, name))
+		if v == nil {
+			continue
+		}
+		if v.Kind() != Invalid {
+			t.Errorf("%s kind = %v, want Invalid", name, v.Kind())
+		}
+		for _, c := range typeAccessors {
+			if got := callAccessor(v, c); got == "panic" {
+				t.Errorf("%s.%s panics", name, c.name)
+			}
+		}
+		_ = v.String()
+		_ = v.Name()
+		_ = v.PkgPath()
+	}
+}
+
+func TestTypeGenericInterface(t *testing.T) {
+	const src = `package a
+
+import "io"
+
+type Getter[T any] interface {
+	Get() T
+}
+
+type Box[T any] struct{ V T }
+
+type Holder struct {
+	Box[int]
+	*Getter[string]
+}
+
+type ReadCloser interface {
+	io.Reader
+	Close() error
+}
+`
+	scope := parseSource(t, src)
+
+	getter := child(t, scope, "Getter")
+	if getter.Kind() != Interface || getter.NumTypeParam() != 1 || getter.NumMethod() != 1 {
+		t.Errorf("Getter: Kind=%v NumTypeParam=%d NumMethod=%d", getter.Kind(), getter.NumTypeParam(), getter.NumMethod())
+	}
+	if _, ok := getter.MethodByName("Get"); !ok {
+		t.Error("Getter.Get not found")
+	}
+
+	// Embedded generic types are named after the generic type.
+	holder := child(t, scope, "Holder")
+	for i, want := range []string{"Box", "Getter"} {
+		if got := holder.Field(i).Name(); got != want {
+			t.Errorf("Holder.Field(%d).Name() = %q, want %q", i, got, want)
+		}
+	}
+	if _, ok := holder.FieldByName("V"); !ok {
+		t.Error("Holder.V is not promoted from Box[int]")
+	}
+	if _, ok := holder.MethodByName("Get"); !ok {
+		t.Error("Holder.Get is not promoted from *Getter[string]")
+	}
+
+	// Methods of interfaces embedded from other packages are found.
+	rc := child(t, scope, "ReadCloser")
+	for _, name := range []string{"Read", "Close"} {
+		if _, ok := rc.MethodByName(name); !ok {
+			t.Errorf("ReadCloser.%s not found", name)
+		}
+	}
+	if got := rc.NumMethod(); got != 1 {
+		t.Errorf("ReadCloser.NumMethod() = %d, want 1: embedded methods are not counted", got)
+	}
+	// The fields of an interface are its methods and embedded interfaces.
+	if got := rc.NumField(); got != 2 {
+		t.Errorf("ReadCloser.NumField() = %d, want 2", got)
+	}
+	for _, name := range []string{"Reader", "Close"} {
+		if _, ok := rc.FieldByName(name); !ok {
+			t.Errorf("ReadCloser.FieldByName(%s) not found", name)
+		}
+	}
+	if _, ok := rc.FieldByName("Read"); ok {
+		t.Error("ReadCloser.FieldByName(Read) found a method of an embedded interface")
 	}
 }

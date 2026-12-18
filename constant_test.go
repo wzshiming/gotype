@@ -119,6 +119,8 @@ func TestConstantParse(t *testing.T) {
 		constant.MakeString("a\nb\t\"c\""),
 		constant.MakeString("中文"),
 		constant.Shift(constant.MakeInt64(1), token.SHL, 200),
+		constant.MakeImag(constant.MakeInt64(2)),
+		constant.BinaryOp(constant.MakeFloat64(1.5), token.SUB, constant.MakeImag(constant.MakeFromLiteral("0.1", token.FLOAT, 0))),
 	}
 	for _, want := range values {
 		s := want.ExactString()
@@ -132,9 +134,53 @@ func TestConstantParse(t *testing.T) {
 		}
 	}
 
-	for _, s := range []string{"", "unknown", "abc", `"unterminated`, "1/", "-"} {
+	for _, s := range []string{"", "unknown", "abc", `"unterminated`, "1/", "-", "(1)", "(1 + 2)", "(x + 2i)"} {
 		if v, err := constantParse(s); err == nil {
 			t.Errorf("constantParse(%q) = %v, want an error", s, v)
+		}
+	}
+}
+
+func TestConstantReferences(t *testing.T) {
+	const src = `package a
+
+const (
+	I        = 2i
+	J        = I * 2
+	R        = 1.5
+	S        = R * 2
+	Quote    = "\"q\""
+	Quoted   = Quote + "!"
+	Rune     = 'a'
+	NextRune = Rune + 1
+	Yes      = true
+	No       = !Yes
+)
+
+// Constants defined in terms of each other are invalid: they have no
+// value, but evaluating them must not recurse forever.
+const (
+	Cycle1 = Cycle2 + 1
+	Cycle2 = Cycle1 + 1
+	Self   = Self
+)
+`
+	scope := parseSource(t, src)
+	tests := []struct {
+		name, want string
+	}{
+		{"J", "(0 + 4i)"},
+		{"S", "3"},
+		{"Quoted", `"\"q\"!"`},
+		{"NextRune", "98"},
+		{"No", "false"},
+		{"Cycle1", ""},
+		{"Cycle2", ""},
+		{"Self", ""},
+	}
+	for _, tt := range tests {
+		if got := child(t, scope, tt.name).Value(); got != tt.want {
+			t.Errorf("%s.Value() = %q, want %q", tt.name, got, tt.want)
 		}
 	}
 }

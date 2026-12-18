@@ -337,3 +337,160 @@ type T struct {
 		t.Fail()
 	}
 }
+
+func TestGroupDoc(t *testing.T) {
+	const src = `package a
+
+// Types doc.
+type (
+	// A doc.
+	A int
+	B int // B comment
+)
+
+// Vars doc.
+var (
+	// V1 doc.
+	V1 = 1
+	V2 = 2 // V2 comment
+)
+
+// Consts doc.
+const (
+	C1 = iota // C1 comment
+	// C2 doc.
+	C2
+)
+
+/* Block doc. */
+func F() {}
+`
+	scope := parseSource(t, src)
+	tests := []struct {
+		name, doc, comment string
+	}{
+		// A spec without its own doc gets the doc of its group.
+		{"A", "A doc.", ""},
+		{"B", "Types doc.", "B comment"},
+		{"V1", "V1 doc.", ""},
+		{"V2", "Vars doc.", "V2 comment"},
+		{"C1", "Consts doc.", "C1 comment"},
+		{"C2", "C2 doc.", ""},
+		{"F", "Block doc.", ""},
+	}
+	for _, tt := range tests {
+		v := child(t, scope, tt.name)
+		if got := strings.TrimSpace(v.Doc().Text()); got != tt.doc {
+			t.Errorf("%s doc = %q, want %q", tt.name, got, tt.doc)
+		}
+		if got := strings.TrimSpace(v.Comment().Text()); got != tt.comment {
+			t.Errorf("%s comment = %q, want %q", tt.name, got, tt.comment)
+		}
+	}
+}
+
+func TestSharedComment(t *testing.T) {
+	const src = `package a
+
+type T struct {
+	// XY doc.
+	X, Y int // XY comment
+}
+
+type I interface {
+	// M doc.
+	M() // M comment
+}
+
+func F(a, b int /* ab */, c string /* c */) {}
+`
+	scope := parseSource(t, src)
+
+	// Fields declared together share their doc and comment.
+	typ := child(t, scope, "T")
+	for _, name := range []string{"X", "Y"} {
+		f, _ := typ.FieldByName(name)
+		if doc := strings.TrimSpace(f.Doc().Text()); doc != "XY doc." {
+			t.Errorf("%s doc = %q", name, doc)
+		}
+		if comment := strings.TrimSpace(f.Comment().Text()); comment != "XY comment" {
+			t.Errorf("%s comment = %q", name, comment)
+		}
+	}
+
+	m, _ := child(t, scope, "I").MethodByName("M")
+	if doc, comment := strings.TrimSpace(m.Doc().Text()), strings.TrimSpace(m.Comment().Text()); doc != "M doc." || comment != "M comment" {
+		t.Errorf("M doc = %q, comment = %q", doc, comment)
+	}
+
+	// A parameter comment belongs to the last name before it.
+	f := child(t, scope, "F").Declaration()
+	want := map[string]string{"a": "", "b": "ab", "c": "c"}
+	for i := 0; i != f.NumIn(); i++ {
+		p := f.In(i)
+		if got := strings.TrimSpace(p.Comment().Text()); got != want[p.Name()] {
+			t.Errorf("parameter %s comment = %q, want %q", p.Name(), got, want[p.Name()])
+		}
+	}
+}
+
+func TestMethodDoc(t *testing.T) {
+	const src = `package a
+
+type T struct{}
+
+// Value doc.
+func (T) Value() {}
+
+// Pointer doc.
+func (*T) Pointer() {}
+
+type G[K comparable, V any] struct{}
+
+// Generic doc.
+func (g *G[K, V]) Generic() {}
+
+// Paren doc.
+func (t (T)) Paren() {}
+`
+	scope := parseSource(t, src)
+	for typ, methods := range map[string][]string{
+		"T": {"Value", "Pointer", "Paren"},
+		"G": {"Generic"},
+	} {
+		v := child(t, scope, typ)
+		for _, name := range methods {
+			m, ok := v.MethodByName(name)
+			if !ok {
+				t.Errorf("%s.%s not found", typ, name)
+				continue
+			}
+			if doc := strings.TrimSpace(m.Doc().Text()); doc != name+" doc." {
+				t.Errorf("%s.%s doc = %q", typ, name, doc)
+			}
+		}
+	}
+}
+
+func TestNoComment(t *testing.T) {
+	const src = `package a
+
+type T struct {
+	A int
+}
+
+func F(a int) (b int) { return a }
+`
+	scope := parseSource(t, src)
+	typ := child(t, scope, "T")
+	if typ.Doc() != nil || typ.Comment() != nil {
+		t.Error("T has a doc or a comment")
+	}
+	if f := typ.Field(0); f.Doc() != nil || f.Comment() != nil {
+		t.Error("T.A has a doc or a comment")
+	}
+	f := child(t, scope, "F").Declaration()
+	if f.In(0).Comment() != nil || f.Out(0).Comment() != nil {
+		t.Error("parameters of F have comments")
+	}
+}

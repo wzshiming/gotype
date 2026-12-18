@@ -88,6 +88,21 @@ func constantParse(s string) (constant.Value, error) {
 	}
 
 	switch s[0] {
+	case '(':
+		// Complex numbers are written as "(re + imi)".
+		re, im, ok := strings.Cut(strings.TrimSuffix(s[1:], ")"), " + ")
+		if !ok || !strings.HasSuffix(im, "i") {
+			return nil, fmt.Errorf("invalid constant %s", s)
+		}
+		x, err := constantParse(re)
+		if err != nil {
+			return nil, err
+		}
+		y, err := constantParse(strings.TrimSuffix(im, "i"))
+		if err != nil {
+			return nil, err
+		}
+		return constantBinaryOp(token.ADD, x, constant.MakeImag(y))
 	case '"', '`':
 		return constantLiteral(s, token.STRING)
 	case '\'':

@@ -118,9 +118,15 @@ func (r *parser) evalType(info *infoFile, expr ast.Expr) (ret Type) {
 				case builtinfuncInt:
 					return newTypeBuiltin(Int, "")
 				case builtinfuncPtrItem:
+					if len(t.Args) == 0 {
+						return nil
+					}
 					return newTypePtr(r.evalType(info, t.Args[0]))
 				case builtinfuncItem:
-					return r.evalType(info, t.Args[0])
+					if len(t.Args) == 0 {
+						return nil
+					}
+					return underlyingDeclaration(r.evalType(info, t.Args[0]))
 				case builtinfuncInterface:
 					return newTypeBuiltin(Interface, "")
 				case builtinfuncVoid:
@@ -146,12 +152,26 @@ func (r *parser) evalType(info *infoFile, expr ast.Expr) (ret Type) {
 	case *ast.StarExpr:
 		return newTypePtr(r.evalType(info, t.X))
 	case *ast.UnaryExpr:
-		if t.Op == token.AND {
-			return newTypePtr(r.evalType(info, t.X))
+		switch t.Op {
+		case token.AND: // &x
+			return newTypePtr(underlyingDeclaration(r.evalType(info, t.X)))
+		case token.ARROW: // <-ch
+			x := underlyingDeclaration(r.evalType(info, t.X))
+			if x != nil && x.Kind() == Chan {
+				return x.Elem()
+			}
+			return x
+		case token.NOT: // !x
+			return newTypeBuiltin(Bool, "")
 		}
-		return r.evalType(info, t.X)
+		return underlyingDeclaration(r.evalType(info, t.X))
 	case *ast.BinaryExpr:
-		return r.evalType(info, t.X)
+		switch t.Op {
+		case token.EQL, token.NEQ, token.LSS, token.LEQ, token.GTR, token.GEQ,
+			token.LAND, token.LOR:
+			return newTypeBuiltin(Bool, "")
+		}
+		return underlyingDeclaration(r.evalType(info, t.X))
 	case *ast.KeyValueExpr:
 		k := r.evalType(info, t.Key)
 		v := r.evalType(info, t.Value)

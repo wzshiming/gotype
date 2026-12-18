@@ -338,3 +338,126 @@ var (
 		}
 	}
 }
+
+func TestImplementsStdlib(t *testing.T) {
+	const src = `package a
+
+import "io"
+
+type File struct{}
+
+func (f *File) Read(p []byte) (n int, err error) { return 0, nil }
+func (f *File) Write(p []byte) (int, error)      { return 0, nil }
+func (f *File) Close() error                     { return nil }
+
+type ReadOnly struct{}
+
+func (ReadOnly) Read(b []byte) (int, error) { return 0, nil }
+
+type WrongRead struct{}
+
+func (WrongRead) Read(p string) (int, error) { return 0, nil }
+
+type Embeds struct{ *File }
+
+var reader io.Reader
+`
+	scope := parseSource(t, src)
+	io := importPath(t, "io")
+	tests := []struct {
+		typ, inter string
+		want       bool
+	}{
+		{"File", "Reader", true},
+		{"File", "Writer", true},
+		{"File", "Closer", true},
+		{"File", "ReadCloser", true},
+		{"File", "ReadWriteCloser", true},
+		{"File", "Seeker", false},
+		{"File", "ReadSeeker", false},
+		{"ReadOnly", "Reader", true}, // parameter names do not matter
+		{"ReadOnly", "ReadCloser", false},
+		{"WrongRead", "Reader", false},
+		{"Embeds", "ReadWriteCloser", true}, // promoted through a pointer
+	}
+	for _, tt := range tests {
+		got := Implements(child(t, scope, tt.typ), child(t, io, tt.inter))
+		if got != tt.want {
+			t.Errorf("Implements(%s, io.%s) = %v, want %v", tt.typ, tt.inter, got, tt.want)
+		}
+	}
+
+	// The interface may be given through a variable of that type.
+	if !Implements(child(t, scope, "File"), child(t, scope, "reader")) {
+		t.Error("Implements(File, reader) = false, want true")
+	}
+}
+
+func TestIdenticalMore(t *testing.T) {
+	const src = `package a
+
+import (
+	"io"
+	"time"
+)
+
+type R1 func() (int, error)
+type R2 func() (int, string)
+type R3 func() int
+type M1 map[string]int
+type M2 map[int]int
+type A1 [2]string
+type A2 [2]int
+
+var (
+	t1 time.Time
+	t2 time.Time
+	d1 time.Duration
+	r1 io.Reader
+)
+
+func F1(a int) error  { return nil }
+func F2(b int) error  { return nil }
+func F3(a string) error { return nil }
+`
+	scope := parseSource(t, src)
+	get := func(name string) Type {
+		return underlyingDeclaration(child(t, scope, name))
+	}
+	tests := []struct {
+		a, b string
+		want bool
+	}{
+		{"R1", "R2", false}, // result types differ
+		{"R1", "R3", false}, // number of results differ
+		{"M1", "M2", false}, // key types differ
+		{"A1", "A2", false}, // element types differ
+		{"t1", "t2", true},  // the same named type
+		{"t1", "d1", false},
+		{"F1", "F2", true}, // functions are compared by signature
+		{"F1", "F3", false},
+		{"r1", "t1", false},
+	}
+	for _, tt := range tests {
+		if got := Identical(get(tt.a), get(tt.b)); got != tt.want {
+			t.Errorf("Identical(%s, %s) = %v, want %v", tt.a, tt.b, got, tt.want)
+		}
+	}
+
+	// Builtin types are identical across packages.
+	other := parseSource(t, "package b\nvar i int\nvar s []string\n")
+	this := parseSource(t, "package c\nvar i int\nvar s []string\n")
+	for _, name := range []string{"i", "s"} {
+		if !Identical(underlyingDeclaration(child(t, other, name)), underlyingDeclaration(child(t, this, name))) {
+			t.Errorf("Identical(b.%s, c.%s) = false, want true", name, name)
+		}
+	}
+
+	// Package scopes are identical when they are the same package.
+	if !Identical(importPath(t, "io"), importPath(t, "io")) {
+		t.Error("Identical(io, io) = false, want true")
+	}
+	if Identical(importPath(t, "io"), importPath(t, "time")) {
+		t.Error("Identical(io, time) = true, want false")
+	}
+}

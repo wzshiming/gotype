@@ -145,6 +145,11 @@ func (r *parser) parseImport(info *infoFile, decl *ast.GenDecl) {
 			continue
 		}
 
+		// "C" is the pseudo-package of cgo, there is nothing to import.
+		if path == "C" {
+			continue
+		}
+
 		if r.importer == nil {
 			continue
 		}
@@ -226,7 +231,7 @@ loop:
 			if decl.Tok == token.CONST {
 				val = newEvalBind(val, int64(index), info)
 			}
-			if tup, ok := val.(*typeTuple); ok {
+			if tup, ok := asTuple(val); ok {
 				l := tup.all.Len()
 				for i, v := range s.Names {
 					if v.Name == "" {
