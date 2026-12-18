@@ -201,19 +201,25 @@ func (t *typeNamed) IsVariadic() bool {
 	return child.IsVariadic()
 }
 
-func (t *typeNamed) NumMethod() int {
+// methods returns the methods declared with this type as receiver base type.
+func (t *typeNamed) methods() types {
 	if t.info == nil {
-		return 0
+		return nil
 	}
-	b := t.info.Methods[t.Name()]
+	if t.info.IsTypeParam(t.name) {
+		// A type parameter shadows the package level type of the same name.
+		return nil
+	}
+	return t.info.Methods[t.name]
+}
+
+func (t *typeNamed) NumMethod() int {
+	b := t.methods()
 	return b.Len()
 }
 
 func (t *typeNamed) Method(i int) Type {
-	if t.info == nil {
-		return nil
-	}
-	b := t.info.Methods[t.Name()]
+	b := t.methods()
 	if b.Len() <= i {
 		return nil
 	}
@@ -221,10 +227,7 @@ func (t *typeNamed) Method(i int) Type {
 }
 
 func (t *typeNamed) MethodByName(name string) (Type, bool) {
-	if t.info == nil {
-		return nil, false
-	}
-	b := t.info.Methods[t.Name()]
+	b := t.methods()
 	m, ok := b.Search(name)
 	if ok {
 		return m, true

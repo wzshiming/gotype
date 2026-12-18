@@ -23,8 +23,30 @@ func typeName(x ast.Expr) (name string, imported bool) {
 		}
 	case *ast.StarExpr:
 		return typeName(t.X)
+	case *ast.ParenExpr:
+		return typeName(t.X)
+	case *ast.IndexExpr: // Receiver of a generic type, e.g. Box[T]
+		return typeName(t.X)
+	case *ast.IndexListExpr: // Receiver of a generic type, e.g. Pair[K, V]
+		return typeName(t.X)
 	}
 	return
+}
+
+// receiverTypeParams returns the type parameters declared by the receiver
+// of a method on a generic type, e.g. K and V in (p *Pair[K, V]).
+func receiverTypeParams(x ast.Expr) []ast.Expr {
+	switch t := x.(type) {
+	case *ast.StarExpr:
+		return receiverTypeParams(t.X)
+	case *ast.ParenExpr:
+		return receiverTypeParams(t.X)
+	case *ast.IndexExpr:
+		return []ast.Expr{t.Index}
+	case *ast.IndexListExpr:
+		return t.Indices
+	}
+	return nil
 }
 
 func init() {

@@ -11,6 +11,8 @@ Golang 源代码解析，像反射包一样使用
 
 ## 用法
 
+需要 Go 1.27 及以上版本，从该版本起 `go/parser` 才能解析泛型方法。
+
 [API 文档](https://pkg.go.dev/github.com/wzshiming/gotype)
 
 [示例](https://github.com/wzshiming/gotype/blob/master/cmd/pkgimport/main.go)
