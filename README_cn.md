@@ -16,20 +16,6 @@ Golang 源代码解析，像反射包一样使用
 
 [示例](https://github.com/wzshiming/gotype/blob/master/cmd/pkgimport/main.go)
 
-## 开发
-
-``` shell
-# 运行测试
-go test ./...
-
-# 运行基准测试
-go test -run '^$' -bench . -benchmem
-```
-
-大部分测试由 [testdata](https://github.com/wzshiming/gotype/tree/master/testdata) 中的文档注释驱动：
-每一行由 `Key:"value"` 组成的注释，都是对其所描述的声明的断言。
-支持的键请参阅 [testdata_test.go](https://github.com/wzshiming/gotype/blob/master/testdata_test.go)。
-
 ## 许可证
 
 软件包根据MIT License。有关完整的许可证文本，请参阅[LICENSE](https://github.com/wzshiming/gotype/blob/master/LICENSE)。
