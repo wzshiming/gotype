@@ -8,6 +8,33 @@ on:
     branches: [master]
 
 jobs:
+  check:
+    name: Format, vet and race
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: stable
+
+      - name: Check formatting
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "These files are not formatted with gofmt:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test with the race detector
+        run: go test -race ./...
+
   test:
     name: Test with Go ${{ matrix.go-version }}
     runs-on: ubuntu-latest
@@ -42,4 +69,7 @@ jobs:
         run: go build -v ./...
 
       - name: Test
-        run: go test -v ./...
+        run: go test -v -cover ./...
+
+      - name: Run benchmarks once
+        run: go test -run '^$' -bench . -benchtime 1x ./...
