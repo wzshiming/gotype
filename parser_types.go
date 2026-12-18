@@ -64,6 +64,11 @@ func (r *parser) evalType(info *infoFile, expr ast.Expr) (ret Type) {
 			return nil
 		}
 
+		// Generic type or function instantiation, e.g. List[int]
+		if typ.NumTypeParam() > 0 {
+			return typ
+		}
+
 		switch typ.Kind() {
 		case Array, Chan, Map, Ptr, Slice:
 			return typ.Elem()
@@ -189,18 +194,9 @@ func (r *parser) evalType(info *infoFile, expr ast.Expr) (ret Type) {
 	case *ast.FuncType:
 		s := &typeFunc{}
 
-		// Handle type parameters for generic functions
-		if t.TypeParams != nil && t.TypeParams.NumFields() > 0 {
-			typeParams := make([]Type, 0, t.TypeParams.NumFields())
-			for _, field := range t.TypeParams.List {
-				constraint := r.evalType(info, field.Type)
-				for _, name := range field.Names {
-					param := newTypeParam(name.Name, constraint)
-					typeParams = append(typeParams, param)
-				}
-			}
-			s.typeParams = typeParams
-		}
+		// Handle type parameters for generic functions and methods,
+		// they are in scope in the signature.
+		s.typeParams, info = r.evalTypeParams(info, t.TypeParams)
 
 		if t.Params != nil {
 			list := t.Params.List

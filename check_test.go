@@ -94,3 +94,48 @@ func TestEqual(t *testing.T) {
 		t.Fail()
 	}
 }
+
+func TestImplementsGenericMethod(t *testing.T) {
+	const src = `package a
+
+type Mapper interface {
+	Map()
+}
+
+type Plain struct{}
+
+func (Plain) Map() {}
+
+type Generic struct{}
+
+func (Generic) Map[T any]() {}
+
+type Box[T any] struct{}
+
+func (b *Box[T]) Map() {}
+`
+	scope := Parse(t, src)
+
+	mapper, ok := scope.ChildByName("Mapper")
+	if !ok {
+		t.Fatal("Mapper not found")
+	}
+
+	tests := []struct {
+		name string
+		want bool
+	}{
+		{"Plain", true},
+		{"Generic", false},
+		{"Box", true},
+	}
+	for _, tt := range tests {
+		typ, ok := scope.ChildByName(tt.name)
+		if !ok {
+			t.Fatal(tt.name, "not found")
+		}
+		if got := Implements(typ, mapper); got != tt.want {
+			t.Errorf("Implements(%s, Mapper) = %v, want %v", tt.name, got, tt.want)
+		}
+	}
+}

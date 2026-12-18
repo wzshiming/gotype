@@ -10,6 +10,8 @@ Golang source code parsing, usage like reflect package
 
 ## Usage
 
+Requires Go 1.27 or later, the first version whose `go/parser` accepts generic methods.
+
 [API Documentation](https://pkg.go.dev/github.com/wzshiming/gotype)
 
 [Examples](https://github.com/wzshiming/gotype/blob/master/cmd/pkgimport/main.go)

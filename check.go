@@ -36,6 +36,12 @@ func Implements(t Type, inter Type) bool {
 				return false
 			}
 
+			// A generic method does not implement an interface method,
+			// since interface methods cannot have type parameters.
+			if m1.Kind() == Declaration && m1.Declaration().NumTypeParam() != m.NumTypeParam() {
+				return false
+			}
+
 			if !Identical(m0, m1) {
 				return false
 			}
@@ -98,6 +104,10 @@ func identical(t0, t1 Type, cmpTags bool) bool {
 	case Declaration:
 		return identical(t0.Declaration(), t1.Declaration(), cmpTags)
 	case Func:
+		if t0.NumTypeParam() != t1.NumTypeParam() {
+			return false
+		}
+
 		numIn0 := t0.NumIn()
 		numIn1 := t1.NumIn()
 		if numIn0 != numIn1 {

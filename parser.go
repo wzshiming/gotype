@@ -70,20 +70,90 @@ func (r *parser) parseDecl(info *infoFile, decl ast.Decl) {
 // parseFunc parse function
 func (r *parser) parseFunc(info *infoFile, decl *ast.FuncDecl) {
 	doc := decl.Doc
-	t := r.evalType(info, decl.Type)
-	t = newDeclaration(decl.Name.Name, t)
-	t = newTypeOrigin(t, decl, r.info, doc, nil)
 
-	if decl.Recv != nil {
-		name, ok := typeName(decl.Recv.List[0].Type)
-		if ok {
-			return
-		}
-		info.AddMethod(name, t)
+	if decl.Recv == nil {
+		t := r.evalType(info, decl.Type)
+		t = newDeclaration(decl.Name.Name, t)
+		t = newTypeOrigin(t, decl, r.info, doc, nil)
+		info.AddType(t)
 		return
 	}
-	info.AddType(t)
-	return
+
+	if len(decl.Recv.List) == 0 {
+		return
+	}
+	recv := decl.Recv.List[0].Type
+	name, imported := typeName(recv)
+	if imported || name == "" {
+		return
+	}
+
+	// The type parameters declared by the receiver of a method
+	// on a generic type are in scope in the method signature.
+	scope := info.WithTypeParams(r.evalRecvTypeParams(info, name, recv))
+	t := r.evalType(scope, decl.Type)
+	t = newDeclaration(decl.Name.Name, t)
+	t = newTypeOrigin(t, decl, r.info, doc, nil)
+	info.AddMethod(name, t)
+}
+
+// evalRecvTypeParams returns the type parameters declared by the receiver
+// of a method on the generic type named base, e.g. K and V in (p *Pair[K, V]).
+// Their constraints are those of the corresponding type parameters
+// in the declaration of the receiver base type.
+func (r *parser) evalRecvTypeParams(info *infoFile, base string, recv ast.Expr) []Type {
+	exprs := receiverTypeParams(recv)
+	if len(exprs) == 0 {
+		return nil
+	}
+	params := make([]Type, 0, len(exprs))
+	for index, expr := range exprs {
+		ident, ok := expr.(*ast.Ident)
+		if !ok {
+			continue
+		}
+		param := newTypeParam(ident.Name, nil)
+		// The receiver base type may be declared after the method.
+		param.resolve = func() Type {
+			typ, ok := info.Named.Search(base)
+			if !ok || typ.NumTypeParam() <= index {
+				return nil
+			}
+			return typ.TypeParam(index).Constraint()
+		}
+		params = append(params, newTypeOrigin(param, ident, r.info, nil, nil))
+	}
+	return params
+}
+
+// evalTypeParams returns the type parameters declared by the list,
+// and the file info in which they are in scope.
+func (r *parser) evalTypeParams(info *infoFile, list *ast.FieldList) ([]Type, *infoFile) {
+	if list == nil || list.NumFields() == 0 {
+		return nil, info
+	}
+
+	params := make([]Type, 0, list.NumFields())
+	raws := make([]*typeTypeParam, 0, list.NumFields())
+	for _, field := range list.List {
+		for _, name := range field.Names {
+			param := newTypeParam(name.Name, nil)
+			raws = append(raws, param)
+			params = append(params, newTypeOrigin(param, name, r.info, nil, nil))
+		}
+	}
+	scope := info.WithTypeParams(params)
+
+	// The constraints may refer to any type parameter in the list.
+	i := 0
+	for _, field := range list.List {
+		constraint := r.evalType(scope, field.Type)
+		for range field.Names {
+			raws[i].constraint = constraint
+			i++
+		}
+	}
+	return params, scope
 }
 
 // parseType parse type
@@ -100,21 +170,11 @@ func (r *parser) parseType(info *infoFile, decl *ast.GenDecl) {
 		}
 		comment := s.Comment
 
-		tt := r.evalType(info, s.Type)
-		
 		// Handle type parameters for generic types
-		if s.TypeParams != nil && s.TypeParams.NumFields() > 0 {
-			typeParams := make([]Type, 0, s.TypeParams.NumFields())
-			for _, field := range s.TypeParams.List {
-				constraint := r.evalType(info, field.Type)
-				for _, name := range field.Names {
-					param := newTypeParam(name.Name, constraint)
-					typeParams = append(typeParams, param)
-				}
-			}
-			tt = newTypeGeneric(tt, typeParams)
-		}
-		
+		typeParams, scope := r.evalTypeParams(info, s.TypeParams)
+		tt := r.evalType(scope, s.Type)
+		tt = newTypeGeneric(tt, typeParams)
+
 		if s.Assign == 0 && tt.Kind() != Interface {
 			tt = newTypeNamed(s.Name.Name, tt, info)
 		} else {

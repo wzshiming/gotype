@@ -14,7 +14,9 @@ type typeDeclaration struct {
 }
 
 func (t *typeDeclaration) String() string {
-	if t.declaration.NumTypeParam() > 0 {
+	// Only a generic function declares type parameters,
+	// a variable or parameter of a generic type does not.
+	if t.declaration.Kind() == Func && t.declaration.NumTypeParam() > 0 {
 		// Build string with type parameters
 		s := t.name + "["
 		for i := 0; i < t.declaration.NumTypeParam(); i++ {

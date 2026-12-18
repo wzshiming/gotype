@@ -15,6 +15,10 @@ type info struct {
 type infoFile struct {
 	*info
 	filename string
+
+	// typeParams are the type parameters in scope,
+	// they shadow the package level names.
+	typeParams types
 }
 
 func newInfo(src string, pkg string, goroot bool) *info {
@@ -34,7 +38,35 @@ func (i *info) File(filename string) *infoFile {
 	}
 }
 
+// WithTypeParams returns a file info in which the type parameters are in scope.
+func (i *infoFile) WithTypeParams(params []Type) *infoFile {
+	if len(params) == 0 {
+		return i
+	}
+	scope := &infoFile{
+		info:       i.info,
+		filename:   i.filename,
+		typeParams: append(types(nil), i.typeParams...),
+	}
+	for _, param := range params {
+		if param.Name() == "_" {
+			continue
+		}
+		scope.typeParams.Add(param)
+	}
+	return scope
+}
+
+// IsTypeParam returns whether the name denotes a type parameter in scope.
+func (i *infoFile) IsTypeParam(name string) bool {
+	_, ok := i.typeParams.Search(name)
+	return ok
+}
+
 func (i *infoFile) GetPkgOrType(name string) (Type, bool) {
+	if t, ok := i.typeParams.Search(name); ok {
+		return t, ok
+	}
 	if pkg, ok := i.PkgNamed[i.filename]; ok {
 		t, ok := pkg.Search(name)
 		if ok {
