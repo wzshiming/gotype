@@ -16,7 +16,7 @@ B int, // B
 `,
 	}
 	for _, src := range testdata {
-		testFuncParameterComment(t, Parse(t, src))
+		testFuncParameterComment(t, parseSource(t, src))
 	}
 }
 
@@ -53,25 +53,25 @@ func testFuncParameterComment(t *testing.T, scope Type) {
 	}
 }
 
-func TestFieldMedhodDoc(t *testing.T) {
+func TestFieldMethodDoc(t *testing.T) {
 	var testdata = []string{
 		`package a
 
 type Type struct {}
 
-// Medhod1
-func(Type) Medhod1(){}
+// Method1
+func(Type) Method1(){}
 
-// Medhod2
-func(Type) Medhod2(string)string{}
+// Method2
+func(Type) Method2(string)string{}
 `,
 	}
 	for _, src := range testdata {
-		testFieldMedhodDoc(t, Parse(t, src))
+		testFieldMethodDoc(t, parseSource(t, src))
 	}
 }
 
-func testFieldMedhodDoc(t *testing.T, scope Type) {
+func testFieldMethodDoc(t *testing.T, scope Type) {
 
 	typ, ok := scope.ChildByName("Type")
 	if !ok {
@@ -89,22 +89,22 @@ func testFieldMedhodDoc(t *testing.T, scope Type) {
 	}
 }
 
-func TestInterfaceMedhodComment(t *testing.T) {
+func TestInterfaceMethodComment(t *testing.T) {
 	var testdata = []string{
 		`package a
 
 type Type interface {
-	Medhod1() // Medhod1
-	Medhod2(string) string // Medhod2
+	Method1() // Method1
+	Method2(string) string // Method2
 }
 `,
 	}
 	for _, src := range testdata {
-		testInterfaceMedhodComment(t, Parse(t, src))
+		testInterfaceMethodComment(t, parseSource(t, src))
 	}
 }
 
-func testInterfaceMedhodComment(t *testing.T, scope Type) {
+func testInterfaceMethodComment(t *testing.T, scope Type) {
 
 	typ, ok := scope.ChildByName("Type")
 	if !ok {
@@ -122,24 +122,24 @@ func testInterfaceMedhodComment(t *testing.T, scope Type) {
 	}
 }
 
-func TestInterfaceMedhodDoc(t *testing.T) {
+func TestInterfaceMethodDoc(t *testing.T) {
 	var testdata = []string{
 		`package a
 
 type Type interface {
-	// Medhod1
-	Medhod1()
-	// Medhod2
-	Medhod2(string) string
+	// Method1
+	Method1()
+	// Method2
+	Method2(string) string
 }
 `,
 	}
 	for _, src := range testdata {
-		testInterfaceMedhodDoc(t, Parse(t, src))
+		testInterfaceMethodDoc(t, parseSource(t, src))
 	}
 }
 
-func testInterfaceMedhodDoc(t *testing.T, scope Type) {
+func testInterfaceMethodDoc(t *testing.T, scope Type) {
 
 	typ, ok := scope.ChildByName("Type")
 	if !ok {
@@ -171,7 +171,7 @@ type Type struct {
 `,
 	}
 	for _, src := range testdata {
-		testFieldComment(t, Parse(t, src))
+		testFieldComment(t, parseSource(t, src))
 	}
 }
 
@@ -209,7 +209,7 @@ type Type struct {
 `,
 	}
 	for _, src := range testdata {
-		testFieldDoc(t, Parse(t, src))
+		testFieldDoc(t, parseSource(t, src))
 	}
 }
 
@@ -253,7 +253,7 @@ func Func() {
 `,
 	}
 	for _, src := range testdata {
-		testDoc(t, Parse(t, src))
+		testDoc(t, parseSource(t, src))
 	}
 }
 
@@ -287,7 +287,7 @@ type Type2 struct {} // Type2
 `,
 	}
 	for _, src := range testdata {
-		testComment(t, Parse(t, src))
+		testComment(t, parseSource(t, src))
 	}
 }
 
@@ -318,7 +318,7 @@ type T struct {
 
 `
 
-	scope := Parse(t, testdata)
+	scope := parseSource(t, testdata)
 	s, ok := scope.ChildByName("S")
 	if !ok {
 		t.Log(ok)

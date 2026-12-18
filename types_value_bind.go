@@ -20,10 +20,13 @@ func newTypeValueBind(typ, val Type, info *info) Type {
 	case Declaration:
 		name := typ.Name()
 		t := newTypeValueBind(typ.Declaration(), val, info)
-		if typ.Origin() != nil {
-			t = newTypeOrigin(t, typ.Origin(), info, typ.Doc(), typ.Comment())
+		ori := typ.Origin()
+		if ori == nil {
+			return newDeclaration(name, t)
 		}
-		return newDeclaration(name, t)
+		doc, comment := typ.Doc(), typ.Comment()
+		t = newTypeOrigin(t, ori, info, doc, comment)
+		return newTypeOrigin(newDeclaration(name, t), ori, info, doc, comment)
 	}
 
 	return newValueBind(typ, val.Value)

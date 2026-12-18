@@ -43,7 +43,7 @@ type Type interface {
 	// the package path will be the empty string.
 	DefinedPkgPath() string
 
-	// IsGoroot returns package is found in Go root
+	// IsGoroot reports whether the type's package is found in GOROOT.
 	IsGoroot() bool
 
 	// Name returns the type's name within its package.
@@ -61,8 +61,8 @@ type Type interface {
 	// It panics if the type's Kind is not Array, Chan, Map, Ptr, or Slice.
 	Elem() Type
 
-	// Declaration returns a type's declaration.
-	// It panics if the type's Kind is not declaration.
+	// Declaration returns the type of a declaration.
+	// It panics if the type's Kind is not Declaration.
 	Declaration() Type
 
 	// Tag returns a field type's tag.
@@ -73,8 +73,9 @@ type Type interface {
 	// It panics if the type's Kind is not Array.
 	Len() int
 
-	// Value returns a type's value.
-	// Only get constants
+	// Value returns the value of a constant, in the exact form
+	// of go/constant (e.g. "1", "1/10" or "\"text\"").
+	// It returns the empty string if the value is unknown.
 	Value() string
 
 	// ChanDir returns a channel type's direction.
@@ -120,19 +121,20 @@ type Type interface {
 
 	// FieldByName returns the struct field with the given name
 	// and a boolean indicating if the field was found.
+	// It also finds fields promoted from embedded structs.
 	FieldByName(string) (Type, bool)
 
 	// NumField returns a struct type's field count.
 	// It panics if the type's Kind is not Struct.
 	NumField() int
 
-	// IsAnonymous returns is an embedded field
+	// IsAnonymous reports whether a field is an embedded field.
 	// It panics if the type's Kind is not Field.
 	IsAnonymous() bool
 
 	// Method returns the i'th method in the type's method set.
-	// Not contain anonymo
-	// It panics if i is not in the range [0, NumMethod()).
+	// Methods promoted from embedded fields are not included.
+	// It returns nil if i is not in the range [0, NumMethod()).
 	//
 	// For a non-interface type T or *T, the returned Method's Type and Func
 	// fields describe a function whose first argument is the receiver.
@@ -143,6 +145,7 @@ type Type interface {
 
 	// MethodByName returns the method with that name in the type's
 	// method set and a boolean indicating if the method was found.
+	// Unlike Method, it also finds methods promoted from embedded fields.
 	//
 	// For a non-interface type T or *T, the returned Method's Type and Func
 	// fields describe a function whose first argument is the receiver.
@@ -151,8 +154,8 @@ type Type interface {
 	// method signature, without a receiver, and the Func field is nil.
 	MethodByName(string) (Type, bool)
 
-	// NumMethod returns the number of exported methods in the type's method set.
-	// Not contain anonymo
+	// NumMethod returns the number of methods declared on the type.
+	// Methods promoted from embedded fields are not included.
 	NumMethod() int
 
 	// Child returns a scope type's i'th child.
@@ -235,7 +238,7 @@ func (t *types) SearchIndex(name string) int {
 }
 
 func (t *types) Index(i int) Type {
-	if i >= t.Len() {
+	if i < 0 || i >= t.Len() {
 		return nil
 	}
 	return (*t)[i]

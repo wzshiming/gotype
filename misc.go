@@ -21,10 +21,33 @@ func typeName(x ast.Expr) (name string, imported bool) {
 		if _, ok := t.X.(*ast.Ident); ok {
 			return t.Sel.Name, true
 		}
-	case *ast.StarExpr:
+	case *ast.StarExpr: // Pointer receiver or embedded pointer
+		return typeName(t.X)
+	case *ast.ParenExpr:
+		return typeName(t.X)
+	case *ast.IndexExpr: // Generic type with a single type parameter
+		return typeName(t.X)
+	case *ast.IndexListExpr: // Generic type with multiple type parameters
 		return typeName(t.X)
 	}
-	return
+	return "", false
+}
+
+// underlyingDeclaration follows declarations until it reaches their type,
+// e.g. from the variable v in "var v []int" to []int.
+func underlyingDeclaration(t Type) Type {
+	for t != nil && t.Kind() == Declaration {
+		t = t.Declaration()
+	}
+	return t
+}
+
+// indirect follows pointer types until it reaches a non-pointer type.
+func indirect(t Type) Type {
+	for t != nil && t.Kind() == Ptr {
+		t = t.Elem()
+	}
+	return t
 }
 
 func init() {

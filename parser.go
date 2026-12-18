@@ -74,7 +74,7 @@ func (r *parser) parseFunc(info *infoFile, decl *ast.FuncDecl) {
 	t = newDeclaration(decl.Name.Name, t)
 	t = newTypeOrigin(t, decl, r.info, doc, nil)
 
-	if decl.Recv != nil {
+	if decl.Recv != nil && len(decl.Recv.List) != 0 {
 		name, ok := typeName(decl.Recv.List[0].Type)
 		if ok {
 			return
@@ -101,7 +101,7 @@ func (r *parser) parseType(info *infoFile, decl *ast.GenDecl) {
 		comment := s.Comment
 
 		tt := r.evalType(info, s.Type)
-		
+
 		// Handle type parameters for generic types
 		if s.TypeParams != nil && s.TypeParams.NumFields() > 0 {
 			typeParams := make([]Type, 0, s.TypeParams.NumFields())
@@ -114,7 +114,7 @@ func (r *parser) parseType(info *infoFile, decl *ast.GenDecl) {
 			}
 			tt = newTypeGeneric(tt, typeParams)
 		}
-		
+
 		if s.Assign == 0 && tt.Kind() != Interface {
 			tt = newTypeNamed(s.Name.Name, tt, info)
 		} else {
@@ -179,7 +179,9 @@ func (r *parser) parseImport(info *infoFile, decl *ast.GenDecl) {
 
 // parseValue parse value
 func (r *parser) parseValue(info *infoFile, decl *ast.GenDecl) {
-	var prevVal ast.Expr
+	// In a const declaration, a spec without type and values repeats
+	// the type and values of the previous spec.
+	var prevVals []ast.Expr
 	var prevTyp ast.Expr
 
 loop:
@@ -198,17 +200,18 @@ loop:
 		ctyp := s.Type
 		values := s.Values
 
-		if decl.Tok == token.CONST && s.Type == nil && len(values) == 0 {
-			values = append(values, prevVal)
-			ctyp = prevTyp
+		if decl.Tok == token.CONST {
+			if s.Type == nil && len(values) == 0 {
+				values = prevVals
+				ctyp = prevTyp
+			}
+			prevVals = values
+			prevTyp = ctyp
 		}
 
 		var typ Type
 		if ctyp != nil { // Type definition
 			typ = r.evalType(info, ctyp)
-			if decl.Tok == token.CONST {
-				prevTyp = ctyp
-			}
 		}
 
 		var val Type
@@ -217,8 +220,10 @@ loop:
 		case 0:
 		case 1:
 			val = r.evalType(info, values[0])
+			if val == nil {
+				break
+			}
 			if decl.Tok == token.CONST {
-				prevVal = values[0]
 				val = newEvalBind(val, int64(index), info)
 			}
 			if tup, ok := val.(*typeTuple); ok {
@@ -247,6 +252,9 @@ loop:
 					break
 				}
 				val = r.evalType(info, values[i])
+				if val == nil {
+					continue
+				}
 				if decl.Tok == token.CONST {
 					val = newEvalBind(val, int64(index), info)
 				}

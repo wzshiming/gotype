@@ -26,6 +26,9 @@ func (r *parser) evalType(info *infoFile, expr ast.Expr) (ret Type) {
 			s := newTypeBuiltin(k, "")
 			return s
 		}
+		if t.Name == "true" || t.Name == "false" {
+			return newTypeBuiltin(Bool, t.Name)
+		}
 		s := newTypeNamed(t.Name, nil, info)
 		return s
 	case *ast.BasicLit:
@@ -64,9 +67,20 @@ func (r *parser) evalType(info *infoFile, expr ast.Expr) (ret Type) {
 			return nil
 		}
 
-		switch typ.Kind() {
-		case Array, Chan, Map, Ptr, Slice:
-			return typ.Elem()
+		// A generic type being instantiated, such as List[int], is returned
+		// as is. Otherwise x[i] is an element of x.
+		if typ.NumTypeParam() > 0 {
+			return typ
+		}
+		switch x := underlyingDeclaration(typ); x.Kind() {
+		case Array, Map, Slice:
+			return x.Elem()
+		case String:
+			return newTypeBuiltin(Byte, "")
+		case Ptr: // Pointer to array
+			if elem := underlyingDeclaration(x.Elem()); elem != nil && elem.Kind() == Array {
+				return elem.Elem()
+			}
 		}
 		return typ
 	case *ast.IndexListExpr:
@@ -78,7 +92,22 @@ func (r *parser) evalType(info *infoFile, expr ast.Expr) (ret Type) {
 		}
 		return typ
 	case *ast.SliceExpr:
-		return r.evalType(info, t.X)
+		typ := r.evalType(info, t.X)
+		if typ == nil {
+			return nil
+		}
+
+		// Slicing an array, or a pointer to an array, gives a slice.
+		x := underlyingDeclaration(typ)
+		if x.Kind() == Ptr {
+			if elem := underlyingDeclaration(x.Elem()); elem != nil && elem.Kind() == Array {
+				x = elem
+			}
+		}
+		if x.Kind() == Array {
+			return newTypeSlice(x.Elem())
+		}
+		return x
 	case *ast.TypeAssertExpr:
 		return r.evalType(info, t.Type)
 	case *ast.CallExpr:
@@ -104,9 +133,7 @@ func (r *parser) evalType(info *infoFile, expr ast.Expr) (ret Type) {
 		if b == nil {
 			return nil
 		}
-		for b.Kind() == Declaration {
-			b = b.Declaration()
-		}
+		b = underlyingDeclaration(b)
 		if b.Kind() == Func {
 			l := b.NumOut()
 			ts := make(types, 0, l)
@@ -161,8 +188,14 @@ func (r *parser) evalType(info *infoFile, expr ast.Expr) (ret Type) {
 			}
 
 			if v.Names == nil {
+				// An embedded field is named after its type, without any pointer
+				// or package qualifier, e.g. "Inner" for both *Inner and pkg.Inner.
+				name, _ := typeName(v.Type)
+				if name == "" {
+					name = ty.Name()
+				}
 				t := &typeStructField{
-					name:      ty.Name(),
+					name:      name,
 					elem:      ty,
 					tag:       tag,
 					anonymous: true,
@@ -302,7 +335,7 @@ func (r *parser) evalType(info *infoFile, expr ast.Expr) (ret Type) {
 				t := newDeclaration(ty.Name(), ty)
 				tt := newTypeOrigin(t, v, r.info, v.Doc, v.Comment)
 				s.all.Add(tt)
-				s.anonymo.Add(tt)
+				s.embedded.Add(tt)
 			} else {
 				for _, name := range v.Names {
 					t := newDeclaration(name.Name, ty)

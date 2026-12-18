@@ -31,7 +31,7 @@ func (t *typeGeneric) String() string {
 	if len(t.typeParams) == 0 {
 		return t.Type.String()
 	}
-	
+
 	s := t.Type.String()
 	s += "["
 	for i, param := range t.typeParams {

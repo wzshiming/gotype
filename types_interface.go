@@ -6,9 +6,9 @@ import (
 
 type typeInterface struct {
 	typeBase
-	all     types
-	anonymo types
-	method  types
+	all      types // methods and embedded interfaces
+	embedded types // embedded interfaces
+	method   types // methods
 }
 
 func (t *typeInterface) String() string {
@@ -41,7 +41,7 @@ func (t *typeInterface) MethodByName(name string) (Type, bool) {
 	if ok {
 		return b, true
 	}
-	for _, v := range t.anonymo {
+	for _, v := range t.embedded {
 		v := v.Declaration()
 		b, ok := v.MethodByName(name)
 		if ok {
