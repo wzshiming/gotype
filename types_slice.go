@@ -16,7 +16,7 @@ type typeSlice struct {
 }
 
 func (t *typeSlice) String() string {
-	return fmt.Sprintf("[]%v", t.elem.String())
+	return fmt.Sprintf("[]%v", t.elem)
 }
 
 func (t *typeSlice) Kind() Kind {

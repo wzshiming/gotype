@@ -79,3 +79,32 @@ type StringableBox[T Stringer] struct {
 func Stringify[T Stringer](value T) string {
 	return value.String()
 }
+
+// Methods of generic types are attached to the type.
+// NumMethod:"2"
+// To:"MethodByName:Get" Name:"Get"
+// To:"MethodByName:Get,Declaration" Kind:"Func" NumIn:"0" NumOut:"1"
+// To:"MethodByName:Set" Name:"Set"
+// To:"MethodByName:Set,Declaration" Kind:"Func" NumIn:"1" NumOut:"0"
+type Stack[T any] struct {
+	items []T
+}
+
+func (s *Stack[T]) Get() T {
+	return s.items[len(s.items)-1]
+}
+
+func (s *Stack[T]) Set(v T) {
+	s.items = append(s.items, v)
+}
+
+// Methods of generic types with several type parameters.
+// NumMethod:"1"
+// To:"MethodByName:Len" Name:"Len"
+type Table[K comparable, V any] struct {
+	m map[K]V
+}
+
+func (t Table[K, V]) Len() int {
+	return len(t.m)
+}

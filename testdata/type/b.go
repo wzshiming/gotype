@@ -29,17 +29,21 @@ var b = struct {
 }{}
 
 // Name:"c" Value:""
-// To:"Declaration" Kind:"Map" Key:"String" Elme:"Int" String:"map[string]int" Value:""
+// To:"Declaration" Kind:"Map" String:"map[string]int" Value:""
+// To:"Declaration,Key" Kind:"String"
+// To:"Declaration,Elem" Kind:"Int"
 var c = map[string]int{
 	"S": 1,
 }
 
 // Name:"d" Value:""
-// To:"Declaration" Kind:"Slice" Elme:"Int" String:"[]int" Value:""
+// To:"Declaration" Kind:"Slice" String:"[]int" Value:""
+// To:"Declaration,Elem" Kind:"Int"
 var d = make([]int, 10)
 
 // Name:"e" Value:""
-// To:"Declaration" Kind:"Array" Elme:"Byte" Len:"8" String:"[8]byte" Value:""
+// To:"Declaration" Kind:"Array" Len:"8" String:"[8]byte" Value:""
+// To:"Declaration,Elem" Kind:"Byte"
 var e = [8]byte{}
 
 // Name:"s" Value:""
@@ -51,11 +55,14 @@ type s fmt.Stringer
 type t time.Time
 
 // Name:"v" Value:""
-// Kind:"Map" String:"v" Key:"string" Elme:"[]string" Value:""
+// Kind:"Map" String:"v" Value:""
+// To:"Key" String:"string"
+// To:"Elem" String:"[]string"
 type v url.Values
 
 // Name:"l" Value:""
-// String:"l" Elme:"byte" Kind:"Slice" Value:""
+// String:"l" Kind:"Slice" Value:""
+// To:"Elem" String:"byte"
 type l json.RawMessage
 
 // Name:"w" Value:""

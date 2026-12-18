@@ -2,6 +2,7 @@
 
 Golang 源代码解析，像反射包一样使用
 
+[![Build](https://github.com/wzshiming/gotype/actions/workflows/go.yml/badge.svg)](https://github.com/wzshiming/gotype/actions/workflows/go.yml)
 [![Go Report Card](https://goreportcard.com/badge/github.com/wzshiming/gotype)](https://goreportcard.com/report/github.com/wzshiming/gotype)
 [![Go Reference](https://pkg.go.dev/badge/github.com/wzshiming/gotype.svg)](https://pkg.go.dev/github.com/wzshiming/gotype)
 [![GitHub license](https://img.shields.io/github/license/wzshiming/gotype.svg)](https://github.com/wzshiming/gotype/blob/master/LICENSE)

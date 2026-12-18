@@ -16,12 +16,16 @@ type typeImport struct {
 	src   string
 	imp   importer
 	scope Type
+
+	// checked is set once the package has been imported, or failed to.
+	checked bool
 }
 
 func (t *typeImport) check() {
-	if t.scope != nil {
+	if t.checked {
 		return
 	}
+	t.checked = true
 
 	s, err := t.imp.Import(t.path, t.src)
 	if err != nil {

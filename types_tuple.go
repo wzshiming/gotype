@@ -19,3 +19,18 @@ type typeTuple struct {
 	Type       // [0]
 	all  types // [:]
 }
+
+// asTuple returns the tuple t refers to, if any. Tuples are the results of
+// calls to functions with several results, as in "a, b := f()".
+func asTuple(t Type) (*typeTuple, bool) {
+	for {
+		switch v := t.(type) {
+		case *typeTuple:
+			return v, true
+		case *typeOrigin:
+			t = v.Type
+		default:
+			return nil, false
+		}
+	}
+}

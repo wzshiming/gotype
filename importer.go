@@ -15,6 +15,7 @@ type Importer struct {
 	mode             goparser.Mode
 	bufType          map[string]Type
 	bufBuild         map[string]*build.Package
+	bufBuildErr      map[string]error
 	errorHandler     func(error)
 	importHandler    func(path, src, dir string)
 	isCommentLocator bool
@@ -25,10 +26,11 @@ type Importer struct {
 // NewImporter creates a new importer
 func NewImporter(options ...Option) *Importer {
 	i := &Importer{
-		fset:     token.NewFileSet(),
-		mode:     goparser.ParseComments,
-		bufType:  map[string]Type{},
-		bufBuild: map[string]*build.Package{},
+		fset:        token.NewFileSet(),
+		mode:        goparser.ParseComments,
+		bufType:     map[string]Type{},
+		bufBuild:    map[string]*build.Package{},
+		bufBuildErr: map[string]error{},
 		errorHandler: func(err error) {
 			return
 		},
@@ -41,7 +43,8 @@ func NewImporter(options ...Option) *Importer {
 	return i
 }
 
-// ImportPackage returns go package scope
+// ImportPackage returns the scope of an already parsed package.
+// The result is cached by path.
 func (i *Importer) ImportPackage(path string, pkg *ast.Package) (Type, error) {
 	t, ok := i.bufType[path]
 	if ok {
@@ -53,7 +56,8 @@ func (i *Importer) ImportPackage(path string, pkg *ast.Package) (Type, error) {
 	return t, nil
 }
 
-// ImportFile returns go package scope
+// ImportFile returns the scope of an already parsed file.
+// The result is cached by path.
 func (i *Importer) ImportFile(path string, f *ast.File) (Type, error) {
 	t, ok := i.bufType[path]
 	if ok {
@@ -65,7 +69,9 @@ func (i *Importer) ImportFile(path string, f *ast.File) (Type, error) {
 	return t, nil
 }
 
-// ImportSource returns go package scope
+// ImportSource parses src as a Go source file and returns its scope.
+// The result is cached by path: importing the same path again returns the
+// first result, even if src differs.
 func (i *Importer) ImportSource(path string, src []byte) (Type, error) {
 	f, err := goparser.ParseFile(i.fset, path, src, i.mode)
 	if err != nil {
@@ -92,8 +98,14 @@ func (i *Importer) ImportBuild(path string, src string) (*build.Package, error) 
 	if v, ok := i.bufBuild[k]; ok {
 		return v, nil
 	}
+	// Failures are cached too: finding a package can run the go command,
+	// which is slow, and the error is reported only once.
+	if err, ok := i.bufBuildErr[k]; ok {
+		return nil, err
+	}
 	imp, err := i.ctx.Import(path, src, 0)
 	if err != nil {
+		i.bufBuildErr[k] = err
 		i.appendError(err)
 		return nil, err
 	}
@@ -108,7 +120,8 @@ func (i *Importer) appendError(err error) {
 	}
 }
 
-// ImportName returns go package name
+// ImportName returns the name of the package with the given import path
+// and whether it is found in GOROOT.
 func (i *Importer) ImportName(path string, src string) (name string, goroot bool) {
 	imp, err := i.ImportBuild(path, src)
 	if err != nil {
@@ -117,7 +130,9 @@ func (i *Importer) ImportName(path string, src string) (name string, goroot bool
 	return imp.Name, imp.Goroot
 }
 
-// Import returns go package scope
+// Import returns the scope of the package with the given import path,
+// resolved relative to the directory src as the go command would.
+// The result is cached by package directory.
 func (i *Importer) Import(path string, src string) (Type, error) {
 	imp, err := i.ImportBuild(path, src)
 	if err != nil {

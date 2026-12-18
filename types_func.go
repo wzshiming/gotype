@@ -15,7 +15,7 @@ type typeFunc struct {
 func (t *typeFunc) String() string {
 	buf := bytes.NewBuffer(nil)
 	buf.WriteString("func")
-	
+
 	// Add type parameters if present
 	if len(t.typeParams) > 0 {
 		buf.WriteString("[")
@@ -27,7 +27,7 @@ func (t *typeFunc) String() string {
 		}
 		buf.WriteString("]")
 	}
-	
+
 	buf.WriteString("(")
 	for i, v := range t.params {
 		if i != 0 {

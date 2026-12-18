@@ -62,3 +62,38 @@ var (
 	// To:"Declaration" String:"[3]int"
 	Arr1 [I4]int
 )
+
+const (
+	// Value:"97" Name:"Char"
+	Char = 'a'
+	// Value:"\"a\\nb\"" Name:"Escaped"
+	Escaped = "a\nb"
+	// Value:"\"raw\"" Name:"Raw"
+	Raw = `raw`
+	// Value:"1/10" Name:"Tenth"
+	Tenth = 0.1
+	// Value:"1/5" Name:"TwoTenths"
+	TwoTenths = Tenth * 2
+	// Value:"-3" Name:"Negative"
+	Negative = -3
+	// Value:"-6" Name:"NegativeRef"
+	NegativeRef = Negative * 2
+	// Value:"255" Name:"Hex"
+	Hex = 0xff
+	// Value:"1000000" Name:"Underscore"
+	Underscore = 1_000_000
+	// Value:"9223372036854775807" Name:"MaxInt64"
+	MaxInt64 = 1<<63 - 1
+)
+
+const (
+	// Value:"true" Name:"True"
+	// To:"Declaration" Kind:"Bool"
+	True = true
+	// Value:"false" Name:"False"
+	False = !True
+	// Value:"true" Name:"Less"
+	Less = 1 < 2
+	// Value:"true" Name:"And"
+	And = True && Less
+)
