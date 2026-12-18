@@ -11,32 +11,9 @@ Golang source code parsing, usage like reflect package
 
 ## Usage
 
-``` golang
-imp := gotype.NewImporter()
-
-// Import a package by its import path ...
-scope, err := imp.Import("encoding/json", "")
-if err != nil {
-	panic(err)
-}
-
-// ... or parse source code directly.
-// scope, err := imp.ImportSource("example.com/demo", src)
-
-marshal, _ := scope.ChildByName("Marshal")
-fmt.Println(marshal.Declaration()) // func(v) (_, _)
-
-decoder, _ := scope.ChildByName("Decoder")
-decode, _ := decoder.MethodByName("Decode")
-fmt.Println(decoder.Kind(), decode.Declaration()) // Struct func(v) (_)
-```
-
 [API Documentation](https://pkg.go.dev/github.com/wzshiming/gotype)
 
-More examples:
-
-- [example_test.go](https://github.com/wzshiming/gotype/blob/master/example_test.go)
-- [cmd/pkgimport](https://github.com/wzshiming/gotype/blob/master/cmd/pkgimport/main.go), a command that generates a package re-exporting another one
+[Examples](https://github.com/wzshiming/gotype/blob/master/cmd/pkgimport/main.go)
 
 ## Development
 

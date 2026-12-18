@@ -12,32 +12,9 @@ Golang 源代码解析，像反射包一样使用
 
 ## 用法
 
-``` golang
-imp := gotype.NewImporter()
-
-// 通过导入路径导入包 ...
-scope, err := imp.Import("encoding/json", "")
-if err != nil {
-	panic(err)
-}
-
-// ... 或者直接解析源代码。
-// scope, err := imp.ImportSource("example.com/demo", src)
-
-marshal, _ := scope.ChildByName("Marshal")
-fmt.Println(marshal.Declaration()) // func(v) (_, _)
-
-decoder, _ := scope.ChildByName("Decoder")
-decode, _ := decoder.MethodByName("Decode")
-fmt.Println(decoder.Kind(), decode.Declaration()) // Struct func(v) (_)
-```
-
 [API 文档](https://pkg.go.dev/github.com/wzshiming/gotype)
 
-更多示例：
-
-- [example_test.go](https://github.com/wzshiming/gotype/blob/master/example_test.go)
-- [cmd/pkgimport](https://github.com/wzshiming/gotype/blob/master/cmd/pkgimport/main.go)，生成一个重新导出另一个包的包的命令
+[示例](https://github.com/wzshiming/gotype/blob/master/cmd/pkgimport/main.go)
 
 ## 开发
 
